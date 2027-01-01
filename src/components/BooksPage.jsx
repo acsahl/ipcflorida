@@ -20,11 +20,15 @@ export default function BooksPage({ plan, isComplete, onToggle }) {
       const entry = index[name];
       const chapters = [];
       let read = 0;
+      let checkedOff = 0; // chapters the reader marked themselves
 
       for (let ch = 1; ch <= total; ch++) {
         const slots = entry?.chapters.get(ch);
         if (!slots || slots.length === 0) {
-          chapters.push({ ch, state: "unscheduled", slots: [] });
+          // The plan never assigns this chapter, so nobody could check it off.
+          // Count it as complete so the book can still be finished.
+          read += 1;
+          chapters.push({ ch, state: "read", slots: [], done: 0 });
           continue;
         }
         // Several books are scheduled twice in the year (Psalms and Isaiah
@@ -32,7 +36,10 @@ export default function BooksPage({ plan, isComplete, onToggle }) {
         // slot. Reading it once counts — that's the question being asked.
         const done = slots.filter((s) => isComplete(s.dateKey, s.section)).length;
         const state = done > 0 ? "read" : "unread";
-        if (done > 0) read += 1;
+        if (done > 0) {
+          read += 1;
+          checkedOff += 1;
+        }
         chapters.push({ ch, state, slots, done, times: slots.length });
       }
 
@@ -40,6 +47,7 @@ export default function BooksPage({ plan, isComplete, onToggle }) {
         name,
         total,
         read,
+        started: checkedOff > 0,
         pct: total ? Math.round((read / total) * 100) : 0,
         chapters,
       };
@@ -53,13 +61,13 @@ export default function BooksPage({ plan, isComplete, onToggle }) {
       chaptersRead: all.reduce((s, b) => s + b.read, 0),
       chaptersTotal: all.reduce((s, b) => s + b.total, 0),
       booksDone: all.filter((b) => b.read === b.total).length,
-      booksStarted: all.filter((b) => b.read > 0 && b.read < b.total).length,
+      booksStarted: all.filter((b) => b.started && b.read < b.total).length,
     };
   }, [stats]);
 
   const keep = (b) =>
     filter === "all" ||
-    (filter === "started" && b.read > 0) ||
+    (filter === "started" && b.started) ||
     (filter === "done" && b.read === b.total);
 
   if (!plan) return <div className="books-empty"><p>Loading the plan…</p></div>;
@@ -146,10 +154,10 @@ export default function BooksPage({ plan, isComplete, onToggle }) {
                             ? `${b.name} ${c.ch} — scheduled ${c.slots
                                 .map((s) => s.dateKey)
                                 .join(", ")}${c.done ? " (read)" : ""}`
-                            : `${b.name} ${c.ch} — not in the plan`
+                            : `${b.name} ${c.ch} — not in the plan, counted as complete`
                         }
                         aria-label={`${b.name} ${c.ch}, ${
-                          c.slots.length ? (c.done ? "read" : "not read") : "not in the plan"
+                          c.slots.length ? (c.done ? "read" : "not read") : "not in the plan, counted as complete"
                         }`}
                       />
                     ))}

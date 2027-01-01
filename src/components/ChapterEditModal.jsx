@@ -56,8 +56,8 @@ export default function ChapterEditModal({
 
         {slots.length === 0 ? (
           <p className="chapter-none">
-            This chapter isn't scheduled anywhere in the 2026 plan, so there's
-            nothing to check off.
+            This chapter isn't scheduled anywhere in the 2026 plan, so it's
+            counted as complete automatically.
           </p>
         ) : (
           <>
