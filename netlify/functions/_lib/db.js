@@ -43,5 +43,6 @@ export async function getCollections() {
   return {
     users: db.collection("users"),
     completions: db.collection("completions"),
+    chapterChecks: db.collection("chapterChecks"),
   };
 }

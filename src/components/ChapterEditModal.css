@@ -18,12 +18,6 @@
   color: var(--accent);
 }
 
-.chapter-none {
-  color: var(--muted);
-  font-size: 0.92rem;
-  line-height: 1.5;
-}
-
 .chapter-slots {
   list-style: none;
   display: flex;

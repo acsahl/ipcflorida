@@ -24,6 +24,8 @@ export default function ChapterEditModal({
   plan,
   isComplete,
   onToggle,
+  checked,
+  onCheck,
   onClose,
 }) {
   useEffect(() => {
@@ -55,10 +57,30 @@ export default function ChapterEditModal({
         </h2>
 
         {slots.length === 0 ? (
-          <p className="chapter-none">
-            This chapter isn't scheduled anywhere in the 2026 plan, so it's
-            counted as complete automatically.
-          </p>
+          <>
+            <p className="modal-subtitle">
+              This chapter isn't in the 2026 plan. Check it off if you've read it.
+            </p>
+            <ul className="chapter-slots">
+              <li>
+                <button
+                  className={`slot ${checked ? "is-done" : ""}`}
+                  onClick={() => onCheck(!checked)}
+                  role="checkbox"
+                  aria-checked={checked}
+                >
+                  <span className={`slot-check ${checked ? "is-on" : ""}`} aria-hidden="true">
+                    {checked ? "✓" : ""}
+                  </span>
+                  <span className="slot-body">
+                    <span className="slot-passage">{book} {chapter}</span>
+                    <span className="slot-meta">Not in the plan</span>
+                  </span>
+                  <span className="slot-state">{checked ? "Complete" : "Mark"}</span>
+                </button>
+              </li>
+            </ul>
+          </>
         ) : (
           <>
             <p className="modal-subtitle">

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { BOOKS, OT_COUNT, buildBookIndex } from "../lib/passages.js";
 import ChapterEditModal from "./ChapterEditModal.jsx";
+import useChapterChecks from "../hooks/useChapterChecks.js";
 import "./BooksPage.css";
 
 const TESTAMENTS = [
@@ -11,6 +12,7 @@ const TESTAMENTS = [
 export default function BooksPage({ plan, isComplete, onToggle }) {
   const [filter, setFilter] = useState("all"); // all | started | done
   const [editing, setEditing] = useState(null); // { book, chapter, slots } | null
+  const { isChapterChecked, setChapterChecked } = useChapterChecks();
   const index = useMemo(() => (plan ? buildBookIndex(plan) : {}), [plan]);
 
   // Per book: each chapter -> "read" | "partial" | "unread"
@@ -20,15 +22,19 @@ export default function BooksPage({ plan, isComplete, onToggle }) {
       const entry = index[name];
       const chapters = [];
       let read = 0;
-      let checkedOff = 0; // chapters the reader marked themselves
 
       for (let ch = 1; ch <= total; ch++) {
         const slots = entry?.chapters.get(ch);
         if (!slots || slots.length === 0) {
-          // The plan never assigns this chapter, so nobody could check it off.
-          // Count it as complete so the book can still be finished.
-          read += 1;
-          chapters.push({ ch, state: "read", slots: [], done: 0 });
+          // Not in the plan, so the reader checks it off directly.
+          const checked = isChapterChecked(name, ch);
+          if (checked) read += 1;
+          chapters.push({
+            ch,
+            state: checked ? "read" : "unscheduled",
+            slots: [],
+            done: checked ? 1 : 0,
+          });
           continue;
         }
         // Several books are scheduled twice in the year (Psalms and Isaiah
@@ -36,10 +42,7 @@ export default function BooksPage({ plan, isComplete, onToggle }) {
         // slot. Reading it once counts — that's the question being asked.
         const done = slots.filter((s) => isComplete(s.dateKey, s.section)).length;
         const state = done > 0 ? "read" : "unread";
-        if (done > 0) {
-          read += 1;
-          checkedOff += 1;
-        }
+        if (done > 0) read += 1;
         chapters.push({ ch, state, slots, done, times: slots.length });
       }
 
@@ -47,13 +50,12 @@ export default function BooksPage({ plan, isComplete, onToggle }) {
         name,
         total,
         read,
-        started: checkedOff > 0,
         pct: total ? Math.round((read / total) * 100) : 0,
         chapters,
       };
     }
     return out;
-  }, [index, isComplete]);
+  }, [index, isComplete, isChapterChecked]);
 
   const totals = useMemo(() => {
     const all = Object.values(stats);
@@ -61,13 +63,13 @@ export default function BooksPage({ plan, isComplete, onToggle }) {
       chaptersRead: all.reduce((s, b) => s + b.read, 0),
       chaptersTotal: all.reduce((s, b) => s + b.total, 0),
       booksDone: all.filter((b) => b.read === b.total).length,
-      booksStarted: all.filter((b) => b.started && b.read < b.total).length,
+      booksStarted: all.filter((b) => b.read > 0 && b.read < b.total).length,
     };
   }, [stats]);
 
   const keep = (b) =>
     filter === "all" ||
-    (filter === "started" && b.started) ||
+    (filter === "started" && b.read > 0) ||
     (filter === "done" && b.read === b.total);
 
   if (!plan) return <div className="books-empty"><p>Loading the plan…</p></div>;
@@ -154,11 +156,11 @@ export default function BooksPage({ plan, isComplete, onToggle }) {
                             ? `${b.name} ${c.ch} — scheduled ${c.slots
                                 .map((s) => s.dateKey)
                                 .join(", ")}${c.done ? " (read)" : ""}`
-                            : `${b.name} ${c.ch} — not in the plan, counted as complete`
+                            : `${b.name} ${c.ch} — not in the plan${c.done ? " (read)" : ""}`
                         }
                         aria-label={`${b.name} ${c.ch}, ${
-                          c.slots.length ? (c.done ? "read" : "not read") : "not in the plan, counted as complete"
-                        }`}
+                          c.done ? "read" : "not read"
+                        }${c.slots.length ? "" : ", not in the plan"}`}
                       />
                     ))}
                   </div>
@@ -181,6 +183,8 @@ export default function BooksPage({ plan, isComplete, onToggle }) {
           plan={plan}
           isComplete={isComplete}
           onToggle={onToggle}
+          checked={isChapterChecked(editing.book, editing.chapter)}
+          onCheck={(on) => setChapterChecked(editing.book, editing.chapter, on)}
           onClose={() => setEditing(null)}
         />
       )}
